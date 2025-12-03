@@ -1,0 +1,906 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Incident Command Center</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* GLOBAL FONT SETTING */
+        body { 
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; 
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Form Inputs */
+        .input-group label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 700;
+            color: #94a3b8;
+            margin-bottom: 0.35rem;
+            display: block;
+        }
+        .input-field {
+            background-color: #334155;
+            border: 1px solid #475569;
+            color: white;
+            font-size: 0.9rem;
+            border-radius: 0.5rem;
+            padding: 0.6rem 0.75rem;
+            width: 100%;
+            transition: all 0.2s;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+        }
+        .input-field:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+        .section-title {
+            color: white;
+            font-size: 0.95rem;
+            font-weight: 700;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 0.5rem;
+            margin-bottom: 1rem;
+            margin-top: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            letter-spacing: 0.02em;
+        }
+        
+        /* Tab Button Styles */
+        .tab-btn {
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 6px;
+            transition: all 0.2s;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tab-btn.active {
+            background-color: #2563eb; /* Blue 600 */
+            color: white;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .tab-btn.inactive {
+            color: #94a3b8; /* Slate 400 */
+        }
+        .tab-btn.inactive:hover {
+            color: white;
+            background-color: #334155;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 h-screen flex flex-col overflow-hidden text-slate-200">
+
+    <!-- Top Navbar -->
+    <div class="bg-slate-900 border-b border-slate-800 px-6 py-3 flex justify-between items-center shadow-md z-20">
+        <div class="flex items-center gap-3">
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white w-10 h-10 flex items-center justify-center rounded-lg shadow-lg shadow-blue-500/20">
+                <i class="fas fa-tower-broadcast text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold text-white tracking-tight leading-tight">Major Incident</h1>
+                <p class="text-xs text-slate-400 font-medium">Command Center Generator</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <!-- View Tabs -->
+            <div class="flex bg-slate-800 rounded-lg p-1 border border-slate-700">
+                <button onclick="switchTab('live')" id="tab-live" class="tab-btn active">
+                    <i class="fas fa-pen-nib"></i> Edit Draft
+                </button>
+                <button onclick="switchTab('sample')" id="tab-sample" class="tab-btn inactive">
+                    <i class="fas fa-eye"></i> View Sample
+                </button>
+            </div>
+
+            <!-- Copy Button -->
+            <button onclick="copyToClipboard()" class="group bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 px-6 rounded-lg shadow-[0_0_15px_rgba(16,185,129,0.4)] transition-all transform hover:scale-105 flex items-center gap-2 border border-emerald-500">
+                <i class="far fa-copy group-hover:animate-pulse"></i> <span>Copy to Clipboard</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="flex flex-1 flex-col lg:flex-row overflow-hidden">
+        
+        <!-- LEFT PANEL: Configuration (Hidden when viewing sample) -->
+        <div id="config-panel" class="w-full lg:w-1/2 bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 overflow-y-auto p-6 z-10 transition-all duration-300">
+            
+            <!-- Status Selector -->
+            <div class="mb-6 p-4 bg-slate-800/50 rounded-xl border border-slate-700 shadow-inner">
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">Incident Status</label>
+                <select id="statusSelector" class="w-full text-sm font-bold rounded-lg p-3 outline-none cursor-pointer border-l-4 transition-all" onchange="handleStatusChange()">
+                    <option value="red">🔴 Investigation Phase</option>
+                    <option value="orange">🟠 Restoration Phase</option>
+                    <option value="green">🟢 Resolution Phase</option>
+                </select>
+            </div>
+
+            <!-- CORE DETAILS -->
+            <div class="section-title"><i class="fas fa-fingerprint text-blue-400"></i> Core Information</div>
+            
+            <div class="space-y-4">
+                <div class="input-group">
+                    <label>ServiceNow Reference</label>
+                    <input type="text" id="incRef" class="input-field font-mono tracking-wide" placeholder="e.g. INC1234567" oninput="updatePreview()">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="input-group">
+                        <label>Priority</label>
+                        <select id="priority" class="input-field" onchange="updatePreview()">
+                            <option value="">-- Select --</option>
+                            <option>P1 Major</option>
+                            <option>P2 Major</option>
+                            <option>P2 Non-Major</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Incident Stage</label>
+                        <select id="incStage" class="input-field" onchange="updatePreview()">
+                             <option value="">-- Select --</option>
+                            <option>Engagement</option>
+                            <option>Assessment</option>
+                            <option>Declaration</option>
+                            <option>Stand-Up</option>
+                            <option>Fact Finding</option>
+                            <option>Alternatives</option>
+                            <option>Agree on a Plan</option>
+                            <option>ECAB</option>
+                            <option>Execute Plan</option>
+                            <option>Confirm Repair</option>
+                            <option>Confirm Restoration</option>
+                            <option>Debrief</option>
+                            <option>Resolved (PIR)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Short Description</label>
+                    <input type="text" id="shortDesc" class="input-field" placeholder="Brief description of the issue" oninput="updatePreview()">
+                </div>
+
+                <div class="input-group">
+                    <label>Business Impact (Executive Summary)</label>
+                    <textarea id="bizImpact" rows="3" class="input-field resize-none" placeholder="Describe impact to users/business..." oninput="updatePreview()"></textarea>
+                </div>
+
+                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="input-group">
+                        <label>Technology area affected</label>
+                         <input type="text" id="techArea" class="input-field" placeholder="e.g. Network / Database" oninput="updatePreview()">
+                    </div>
+                    <div class="input-group">
+                        <label>Wipro Scope</label>
+                        <select id="wiproScope" class="input-field" onchange="updatePreview()">
+                            <option value="">-- Select --</option>
+                            <option>Yes</option>
+                            <option>No</option>
+                            <option>Undetermined</option>
+                        </select>
+                    </div>
+                </div>
+                 <div class="input-group">
+                    <label>Impacted Location</label>
+                    <input type="text" id="impactedLoc" class="input-field" placeholder="e.g. All Stores" oninput="updatePreview()">
+                </div>
+            </div>
+
+            <!-- TIMELINE -->
+            <div class="section-title"><i class="fas fa-clock text-blue-400"></i> Timeline (AEDT)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="input-group">
+                     <label>INC Opened time</label>
+                     <input type="text" id="startTime" class="input-field text-xs" placeholder="DD-MMM HH:MM" oninput="updatePreview()">
+                </div>
+                 <div class="input-group">
+                     <label>MI Declared time</label>
+                     <input type="text" id="miTime" class="input-field text-xs" placeholder="DD-MMM HH:MM" oninput="updatePreview()">
+                </div>
+                 <div class="input-group">
+                     <label>Resolved/ Restored time</label>
+                     <input type="text" id="restoreTime" class="input-field text-xs" placeholder="DD-MMM HH:MM" oninput="updatePreview()">
+                </div>
+            </div>
+
+            <!-- TECHNICAL -->
+             <div class="section-title"><i class="fas fa-code-branch text-blue-400"></i> Technical Analysis</div>
+             <div class="space-y-4">
+                <div class="input-group">
+                    <label>Infra Actions</label>
+                    <textarea id="findings" rows="6" class="input-field resize-none" placeholder="List technical findings and actions taken..." oninput="updatePreview()"></textarea>
+                </div>
+                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="input-group">
+                        <label>Related Change</label>
+                         <input type="text" id="chgRef" class="input-field" placeholder="CHGXXXXX" oninput="updatePreview()">
+                    </div>
+                    <div class="input-group">
+                        <label>Vendor Ticket</label>
+                         <input type="text" id="vendorTkt" class="input-field" placeholder="VND-XXXXX" oninput="updatePreview()">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="input-group">
+                        <label>Repeated Incident?</label>
+                        <select id="repeatInc" class="input-field" onchange="updatePreview()">
+                            <option value="">--</option>
+                            <option>No</option>
+                            <option>Yes</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>Known Issue</label>
+                         <input type="text" id="riskRef" class="input-field" placeholder="Risk ID / No" oninput="updatePreview()">
+                    </div>
+                </div>
+            </div>
+
+             <!-- COORDINATION -->
+            <div class="section-title"><i class="fas fa-network-wired text-blue-400"></i> Coordination</div>
+            <div class="space-y-3">
+                 <div class="input-group">
+                     <label>Runsheet link</label>
+                     <input type="text" id="runSheet" class="input-field text-blue-300" placeholder="http://..." oninput="updatePreview()">
+                 </div>
+                 
+                 <!-- BRIDGE LOGIC -->
+                 <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700">
+                    <div class="input-group mb-2">
+                        <label>Is Bridge Going On?</label>
+                        <select id="bridgeStatus" class="input-field" onchange="handleBridgeStatus()">
+                            <option value="yes">Yes</option>
+                            <option value="no">No</option>
+                        </select>
+                    </div>
+                    <div id="bridgeLinkContainer">
+                        <input type="text" id="bridge" class="input-field text-blue-300" placeholder="Bridge Link URL" oninput="updatePreview()">
+                    </div>
+                 </div>
+
+                 <div class="input-group">
+                     <label>Chat link</label>
+                     <input type="text" id="chat" class="input-field text-blue-300" placeholder="http://..." oninput="updatePreview()">
+                 </div>
+
+                 <div class="input-group">
+                    <label>Participants</label>
+                    <textarea id="participants" rows="3" class="input-field resize-y" placeholder="List active participants..." oninput="updatePreview()"></textarea>
+                 </div>
+            </div>
+
+            <!-- MANAGEMENT -->
+             <div class="section-title"><i class="fas fa-user-shield text-blue-400"></i> Management</div>
+             <div class="space-y-3 pb-8">
+                <div class="input-group">
+                     <label>Next Update</label>
+                     <input type="text" id="nextUpdate" class="input-field" placeholder="HH:MM AEDT" oninput="updatePreview()">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                     <div class="input-group">
+                         <label>Wipro Incident Manager</label>
+                         <input type="text" id="wiproIM" class="input-field" placeholder="Name" oninput="updatePreview()">
+                    </div>
+                     <div class="input-group">
+                         <label>Wipro Operations Manager</label>
+                         <input type="text" id="wiproOM" class="input-field" placeholder="Name" oninput="updatePreview()">
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT PANEL: PREVIEW AREA (50% Width on Desktop) -->
+        <div id="preview-panel" class="w-full lg:w-1/2 flex flex-col bg-slate-950 relative border-t lg:border-t-0 lg:border-l border-slate-800 transition-all duration-300 ease-in-out">
+            
+            <!-- PREVIEW CONTAINER -->
+            <div class="flex-1 p-4 lg:p-10 overflow-auto flex justify-center items-start relative">
+                <!-- Background Grid Pattern -->
+                <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: radial-gradient(#475569 1px, transparent 1px); background-size: 20px 20px;"></div>
+                
+                <!-- Centered Preview Container -->
+                <div id="email-preview-container" class="shadow-2xl transition-all duration-300 z-10 scale-[0.85] origin-top sm:scale-100"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-blue-600 text-white px-6 py-4 rounded-xl shadow-2xl transform translate-y-32 transition-transform duration-300 flex items-center gap-4 font-semibold z-50 border border-blue-400 opacity-0 pointer-events-none">
+        <div class="bg-white text-blue-600 rounded-full p-1"><i class="fas fa-check text-xs"></i></div>
+        <div>
+            <p class="text-sm font-bold" id="toast-title">Copied to Clipboard!</p>
+            <p class="text-xs text-blue-100 font-normal" id="toast-msg">Paste (Ctrl+V) into your email.</p>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA MANAGEMENT ---
+        let currentView = 'live'; // 'live' or 'sample'
+        let currentStatus = 'red';
+
+        // Hardcoded Sample Data (Reference Only)
+        const sampleData = {
+            priority: "P1 Major",
+            incRef: "INC1234567",
+            shortDesc: "Unable to process payments at Checkout",
+            miStatus: "Engagement",
+            techArea: "Payment Gateway",
+            impactedLoc: "All National Stores & Online",
+            wiproScope: "Yes",
+            incStage: "Investigation",
+            bizImpact: "Customers are unable to finalize transactions via Credit Card. PayPal is unaffected. High potential revenue loss estimated at $50k/hr.",
+            startTime: "25-Oct 09:00",
+            miTime: "25-Oct 09:15",
+            restoreTime: "-- : --",
+            repeatInc: "No",
+            riskRef: "N/A",
+            chgRef: "CHG987654",
+            vendorTkt: "VND-554421",
+            participants: "John Doe, Jane Smith, Network Team",
+            findings: "Network operations team engaged to trace packet loss.\nVendor (PaymentProv) confirmed global outage on their end.\nFailover to secondary link initiated but failed.\nReboot of Edge Router scheduled for 10:45 AEDT.",
+            nextUpdate: "10:30 AEDT",
+            wiproIM: "Alice W.",
+            wiproOM: "Bob M.",
+            bridge: "http://teams-link.com",
+            chat: "http://chat-link.com",
+            runSheet: "http://runsheet-link.com",
+            bridgeStatus: "yes"
+        };
+
+        // --- THEME CONFIGURATION ---
+        const themes = {
+            red: { 
+                headerGradient: 'linear-gradient(135deg, #b91c1c 0%, #ef4444 100%)', 
+                headerBorder: '#991b1b',
+                badgeBg: '#fef2f2',
+                badgeText: '#dc2626',
+                accent: '#dc2626',
+                lightBg: '#fef2f2',
+                title: 'INVESTIGATION IN PROGRESS',
+                icon: '🚨',
+                selectorBg: '#7f1d1d',
+                selectorText: '#fca5a5',
+                selectorBorder: '#ef4444'
+            },
+            orange: { 
+                headerGradient: 'linear-gradient(135deg, #c2410c 0%, #f97316 100%)', 
+                headerBorder: '#9a3412',
+                badgeBg: '#fff7ed',
+                badgeText: '#ea580c',
+                accent: '#ea580c',
+                lightBg: '#fff7ed',
+                title: 'RESTORATION IN PROGRESS',
+                icon: '⚠️',
+                selectorBg: '#7c2d12',
+                selectorText: '#fdba74',
+                selectorBorder: '#f97316'
+            },
+            green: { 
+                headerGradient: 'linear-gradient(135deg, #15803d 0%, #22c55e 100%)', 
+                headerBorder: '#166534',
+                badgeBg: '#f0fdf4',
+                badgeText: '#16a34a',
+                accent: '#16a34a',
+                lightBg: '#f0fdf4',
+                title: 'INCIDENT RESOLVED',
+                icon: '✅',
+                selectorBg: '#14532d',
+                selectorText: '#86efac',
+                selectorBorder: '#22c55e'
+            }
+        };
+
+        // --- CORE FUNCTIONS ---
+
+        function switchTab(tab) {
+            currentView = tab;
+            const liveTabBtn = document.getElementById('tab-live');
+            const sampleTabBtn = document.getElementById('tab-sample');
+            const configPanel = document.getElementById('config-panel');
+            const previewPanel = document.getElementById('preview-panel');
+
+            if (tab === 'live') {
+                // Live Mode: Show Form
+                liveTabBtn.classList.add('active');
+                liveTabBtn.classList.remove('inactive');
+                
+                sampleTabBtn.classList.remove('active');
+                sampleTabBtn.classList.add('inactive');
+
+                configPanel.classList.remove('hidden');
+                previewPanel.classList.remove('w-full');
+                previewPanel.classList.add('lg:w-1/2');
+                
+            } else {
+                // Sample Mode: Hide Form, Full Width Preview
+                sampleTabBtn.classList.add('active');
+                sampleTabBtn.classList.remove('inactive');
+                
+                liveTabBtn.classList.remove('active');
+                liveTabBtn.classList.add('inactive');
+
+                configPanel.classList.add('hidden');
+                previewPanel.classList.remove('lg:w-1/2');
+                previewPanel.classList.add('w-full');
+            }
+            updatePreview();
+        }
+
+        function handleStatusChange() {
+            const selector = document.getElementById('statusSelector');
+            if (!selector) return;
+            currentStatus = selector.value;
+            const t = themes[currentStatus];
+            selector.style.backgroundColor = t.selectorBg;
+            selector.style.color = t.selectorText;
+            selector.style.borderColor = t.selectorBorder;
+            updatePreview();
+        }
+
+        function handleBridgeStatus() {
+            const status = document.getElementById('bridgeStatus').value;
+            const container = document.getElementById('bridgeLinkContainer');
+            
+            if(status === 'no') {
+                container.style.display = 'none';
+            } else {
+                container.style.display = 'block';
+            }
+            updatePreview();
+        }
+
+        // Helper to get data based on current view (Live vs Sample)
+        function getData(key) {
+            if (currentView === 'sample') {
+                return sampleData[key];
+            } else {
+                const el = document.getElementById(key);
+                const val = el ? el.value : '';
+                // Return a placeholder if empty to maintain table structure in preview
+                return val ? val : '<span style="color:#e5e7eb; font-style:italic;">--</span>';
+            }
+        }
+        
+        // Function to get raw link URL (without placeholder spans) for href
+        function getLink(key) {
+            if (currentView === 'sample') {
+                return sampleData[key];
+            } else {
+                const el = document.getElementById(key);
+                const val = el ? el.value : '';
+                return val ? val : '#';
+            }
+        }
+
+        function getBridgeStatus() {
+             if (currentView === 'sample') return 'yes';
+             const el = document.getElementById('bridgeStatus');
+             return el ? el.value : 'yes'; 
+        }
+
+        function formatPoints(text, color) {
+            if (!text || text.includes('--')) return '';
+            const lines = text.split('\n').filter(line => line.trim() !== '');
+            const listItems = lines.map(line => `
+                <tr style="vertical-align: top;">
+                    <td style="width: 20px; padding-bottom: 4px; padding-top: 0px;">
+                        <span style="color: ${color}; font-size: 18px; line-height: 1;">•</span>
+                    </td>
+                    <td style="padding-bottom: 4px; color: #000000; font-size: 13px; font-weight: 400; font-family: 'Segoe UI', Roboto, sans-serif; line-height: 1.5;">
+                        ${line}
+                    </td>
+                </tr>`).join('');
+            return `<table border="0" cellpadding="0" cellspacing="0" width="100%">${listItems}</table>`;
+        }
+
+        // UNIFORM STYLE CONSTANTS
+        function getLabelStyle() {
+            // UNIFORM COLOR FOR ALL HEADINGS: #000000 (Black) & EXTRA BOLD
+            return "display: block; font-size: 11px; color: #000000; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; font-family: 'Segoe UI', Roboto, sans-serif;";
+        }
+
+        function getValueStyle() {
+            // UNIFORM COLOR FOR ALL VALUES: #000000 (Black) & NORMAL WEIGHT
+            return "color: #000000; font-weight: 400; font-size: 13px; font-family: 'Segoe UI', Roboto, sans-serif; line-height: 1.4;";
+        }
+
+        function updatePreview() {
+            const theme = themes[currentStatus];
+            const findingsHtml = formatPoints(getData('findings'), theme.accent);
+            let participantsHtml = getData('participants');
+            if (participantsHtml && !participantsHtml.includes('--')) {
+                participantsHtml = participantsHtml.replace(/\n/g, '<br>');
+            }
+            
+            const labelStyle = getLabelStyle();
+            const valueStyle = getValueStyle();
+
+            // Bridge Button Logic
+            const bridgeStatus = getBridgeStatus();
+            let bridgeHtml = '';
+            
+            if(bridgeStatus === 'yes') {
+                bridgeHtml = `<a href="${getLink('bridge')}" style="display: block; text-decoration: none; background-color: #2563eb; color: #ffffff; padding: 12px 0; border-radius: 8px; font-size: 12px; font-weight: 700; box-shadow: 0 4px 6px rgba(37, 99, 235, 0.2); font-family: 'Segoe UI', Roboto, sans-serif;">📞 Join bridge</a>`;
+            } else {
+                // Updated to match Join Bridge style (Solid Gray Button)
+                bridgeHtml = `<div style="display: block; background-color: #6b7280; color: #ffffff; padding: 12px 0; border-radius: 8px; font-size: 12px; font-weight: 700; box-shadow: 0 4px 6px rgba(100, 116, 139, 0.2); font-family: 'Segoe UI', Roboto, sans-serif; cursor: default;">🚫 Bridge closed</div>`;
+            }
+
+            const html = `
+<!-- Outer DIV with WHITE background to prevent dark theme leak when copying -->
+<div style="background-color: #ffffff; padding: 10px; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+    <table width="700" cellpadding="0" cellspacing="0" border="0" align="left" style="width: 700px; margin: 0; background-color: #ffffff; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #000000; font-size: 13px; border: 1px solid #e5e7eb; border-collapse: separate; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+        
+        <!-- HEADER -->
+        <tr>
+            <td style="background: ${theme.headerGradient}; padding: 0;">
+                <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td style="padding: 30px;">
+                            <!-- Priority Badge -->
+                            <table cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td style="background-color: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); padding: 4px 10px; border-radius: 4px;">
+                                        <span style="color: #ffffff; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;">${getData('priority')}</span>
+                                    </td>
+                                </tr>
+                            </table>
+                            
+                            <!-- Incident ID -->
+                            <h1 style="color: #ffffff; font-size: 32px; margin: 10px 0 5px 0; font-weight: 800; letter-spacing: -0.5px; text-shadow: 0 2px 4px rgba(0,0,0,0.1);">${getData('incRef')}</h1>
+                            
+                            <!-- Short Description -->
+                            <p style="color: rgba(255,255,255,0.95); font-size: 16px; margin: 0; font-weight: 500; line-height: 1.4;">${getData('shortDesc')}</p>
+                        </td>
+                        <!-- Status Icon/Box -->
+                        <td width="200" align="right" valign="top" style="padding: 30px;">
+                            <!-- White background box for status -->
+                            <table cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background-color: #ffffff; border-radius: 8px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                                <tr>
+                                    <td align="center" style="padding: 12px 16px;">
+                                        <div style="font-size: 24px; margin-bottom: 2px;">${theme.icon}</div>
+                                        <div style="color: ${theme.accent}; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; font-family: 'Segoe UI', Roboto, sans-serif;">${theme.title}</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+
+        <!-- CONTENT BODY -->
+        <tr>
+            <td style="padding: 35px; background-color: #ffffff;">
+
+                <!-- EXECUTIVE SUMMARY CARD -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px; background-color: ${theme.lightBg}; border-left: 5px solid ${theme.accent}; border-radius: 4px;">
+                    <tr>
+                        <td style="padding: 20px;">
+                            <span style="display: block; color: ${theme.accent}; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; font-family: 'Segoe UI', Roboto, sans-serif;">Business impact</span>
+                            <div style="color: #000000; font-size: 13px; line-height: 1.6; font-weight: 400; font-family: 'Segoe UI', Roboto, sans-serif;">
+                                ${getData('bizImpact')}
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- CORE DETAILS GRID -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px;">
+                    <tr>
+                        <td>
+                            <!-- UPDATED COLOR: Royal Blue #1d4ed8 -->
+                            <h3 style="color: #1d4ed8; font-size: 16px; font-weight: 800; text-transform: uppercase; border-bottom: 2px solid #1d4ed8; padding-bottom: 8px; margin: 0 0 15px 0; font-family: 'Segoe UI', Roboto, sans-serif;">📋 Incident Details</h3>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <table width="100%" cellpadding="12" cellspacing="0" border="0" style="border: 1px solid #e5e7eb; border-radius: 8px; border-collapse: separate;">
+                                <tr>
+                                    <td width="50%" style="background-color: #f8fafc; border-bottom: 1px solid #e5e7eb; border-right: 1px solid #e5e7eb;">
+                                        <span style="${labelStyle}">Incident Stage</span>
+                                        <span style="${valueStyle}">${getData('incStage')}</span>
+                                    </td>
+                                    <td width="50%" style="background-color: #f8fafc; border-bottom: 1px solid #e5e7eb;">
+                                        <span style="${labelStyle}">Technology area affected</span>
+                                        <span style="${valueStyle}">${getData('techArea')}</span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="background-color: #ffffff; border-right: 1px solid #e5e7eb;">
+                                        <span style="${labelStyle}">Impacted Location</span>
+                                        <span style="${valueStyle}">${getData('impactedLoc')}</span>
+                                    </td>
+                                    <td style="background-color: #ffffff;">
+                                        <span style="${labelStyle}">Wipro Scope</span>
+                                        <span style="${valueStyle}">${getData('wiproScope')}</span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- TIMELINE -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px;">
+                    <tr>
+                        <td>
+                            <!-- UPDATED COLOR: Amber/Orange #b45309 -->
+                            <h3 style="color: #b45309; font-size: 16px; font-weight: 800; text-transform: uppercase; border-bottom: 2px solid #b45309; padding-bottom: 8px; margin: 0 0 15px 0; font-family: 'Segoe UI', Roboto, sans-serif;">⏱️ Incident Timelines</h3>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td width="32%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 12px; border-radius: 6px; text-align: center;">
+                                        <span style="${labelStyle}">INC Opened time</span>
+                                        <strong style="${valueStyle} color: #1e40af;">${getData('startTime')}</strong>
+                                    </td>
+                                    <td width="2%"></td>
+                                    <td width="32%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 12px; border-radius: 6px; text-align: center;">
+                                        <span style="${labelStyle}">MI Declared time</span>
+                                        <strong style="${valueStyle} color: ${theme.accent}; font-weight: 700;">${getData('miTime')}</strong>
+                                    </td>
+                                    <td width="2%"></td>
+                                    <td width="32%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 12px; border-radius: 6px; text-align: center;">
+                                        <span style="${labelStyle}">Resolved/ Restored time</span>
+                                        <strong style="${valueStyle} color: #166534; font-weight: 700;">${getData('restoreTime')}</strong>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- RELATED RECORDS / CLASSIFICATION -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px;">
+                    <tr>
+                        <td>
+                            <!-- UPDATED COLOR: Deep Purple #7e22ce -->
+                            <h3 style="color: #7e22ce; font-size: 16px; font-weight: 800; text-transform: uppercase; border-bottom: 2px solid #7e22ce; padding-bottom: 8px; margin: 0 0 15px 0; font-family: 'Segoe UI', Roboto, sans-serif;">🔗 Related Records</h3>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td width="23.5%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 12px 5px; border-radius: 6px; text-align: center;">
+                                        <span style="${labelStyle}">Repeated Incident?</span>
+                                        <strong style="${valueStyle}">${getData('repeatInc')}</strong>
+                                    </td>
+                                    <td width="2%"></td>
+                                    <td width="23.5%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 12px 5px; border-radius: 6px; text-align: center;">
+                                        <span style="${labelStyle}">Known Issue</span>
+                                        <strong style="${valueStyle}">${getData('riskRef')}</strong>
+                                    </td>
+                                    <td width="2%"></td>
+                                    <td width="23.5%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 12px 5px; border-radius: 6px; text-align: center;">
+                                        <span style="${labelStyle}">Caused By Change</span>
+                                        <strong style="${valueStyle}">${getData('chgRef')}</strong>
+                                    </td>
+                                    <td width="2%"></td>
+                                    <td width="23.5%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 12px 5px; border-radius: 6px; text-align: center;">
+                                        <span style="${labelStyle}">Vendor Ticket</span>
+                                        <strong style="${valueStyle}">${getData('vendorTkt')}</strong>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- PARTICIPANTS -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px;">
+                    <tr>
+                        <td>
+                            <!-- UPDATED COLOR: Emerald Green #047857 -->
+                            <h3 style="color: #047857; font-size: 16px; font-weight: 800; text-transform: uppercase; border-bottom: 2px solid #047857; padding-bottom: 8px; margin: 0 0 15px 0; font-family: 'Segoe UI', Roboto, sans-serif;">👥 Participants</h3>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 15px; border-radius: 6px;">
+                            <div style="${valueStyle}">${participantsHtml}</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- TECHNICAL ANALYSIS -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px;">
+                    <tr>
+                        <td>
+                            <!-- UPDATED COLOR: Rose Red #be123c -->
+                            <h3 style="color: #be123c; font-size: 16px; font-weight: 800; text-transform: uppercase; border-bottom: 2px solid #be123c; padding-bottom: 8px; margin: 0 0 15px 0; font-family: 'Segoe UI', Roboto, sans-serif;">🛠️ Infra Actions</h3>
+                        </td>
+                    </tr>
+                    <tr>
+                        <!-- UPDATED: Background color changed from #fffbeb (yellow) to #f9fafb (gray) to match other boxes -->
+                        <td style="padding: 15px; background-color: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px;">
+                            <div style="font-size: 13px; line-height: 1.6; font-family: 'Segoe UI', Roboto, sans-serif; color: #000000;">
+                                ${findingsHtml}
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- ACTION BUTTONS -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 30px;">
+                    <tr>
+                        <td width="32%" align="center">
+                            ${bridgeHtml}
+                        </td>
+                        <td width="2%"></td>
+                        <td width="32%" align="center">
+                            <a href="${getLink('chat')}" style="display: block; text-decoration: none; background-color: #7c3aed; color: #ffffff; padding: 12px 0; border-radius: 8px; font-size: 12px; font-weight: 700; box-shadow: 0 2px 4px rgba(124, 58, 237, 0.3); font-family: 'Segoe UI', Roboto, sans-serif;">💬 Incident chat link</a>
+                        </td>
+                        <td width="2%"></td>
+                        <td width="32%" align="center">
+                            <a href="${getLink('runSheet')}" style="display: block; text-decoration: none; background-color: #1f2937; color: #ffffff; padding: 12px 0; border-radius: 8px; font-size: 12px; font-weight: 700; box-shadow: 0 2px 4px rgba(31, 41, 55, 0.3); font-family: 'Segoe UI', Roboto, sans-serif;">📄 Run sheet link</a>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- MANAGEMENT FOOTER -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td width="32%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 15px; border-radius: 6px; text-align: center;">
+                            <span style="${labelStyle}">Next Update</span>
+                            <strong style="${valueStyle}">${getData('nextUpdate')}</strong>
+                        </td>
+                        <td width="2%"></td>
+                        <td width="32%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 15px; border-radius: 6px; text-align: center;">
+                            <span style="${labelStyle}">Wipro Incident Manager</span>
+                            <strong style="${valueStyle}">${getData('wiproIM')}</strong>
+                        </td>
+                        <td width="2%"></td>
+                        <td width="32%" style="background-color: #f9fafb; border: 1px solid #e5e7eb; padding: 15px; border-radius: 6px; text-align: center;">
+                            <span style="${labelStyle}">Wipro Operations Manager</span>
+                            <strong style="${valueStyle}">${getData('wiproOM')}</strong>
+                        </td>
+                    </tr>
+                </table>
+
+            </td>
+        </tr>
+
+        <!-- FOOTER -->
+        <tr>
+            <td style="background: linear-gradient(to bottom, #0f172a, #1e293b); padding: 25px 40px; text-align: center; border-radius: 0 0 12px 12px; border-top: 1px solid #334155;">
+                
+                <!-- Quote - Font increased to 14px -->
+                <p style="margin: 0 0 20px 0; color: #94a3b8; font-size: 14px; font-family: 'Segoe UI', Roboto, sans-serif; font-style: italic; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    "Every outage tests resilience—respond fast, restore with purpose, lead with confidence."
+                </p>
+                
+                <!-- Styled Divider with Status Color Hint -->
+                <div style="height: 1px; background: linear-gradient(to right, transparent, ${theme.accent}, transparent); opacity: 0.5; width: 100%; margin: 0 auto 25px auto;"></div>
+
+                <!-- Contact Section -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td align="center">
+                            <!-- UPDATED: Text changed and Uppercase removed -->
+                            <span style="display: block; margin-bottom: 15px; color: #cbd5e1; font-size: 12px; font-weight: 400; font-family: 'Segoe UI', Roboto, sans-serif;">
+                                For any further clarifications or assistance, please feel free to reach out - <strong style="color: #ffffff;">Wipro Incident Managers</strong>
+                            </span>
+                            
+                            <div style="display: inline-block; background-color: rgba(255,255,255,0.03); padding: 12px 30px; border-radius: 50px; border: 1px solid rgba(255,255,255,0.1);">
+                                <span style="color: #ffffff; font-weight: 600; font-size: 13px; vertical-align: middle;">📞 +91 91760 90163</span>
+                                <span style="color: #475569; margin: 0 15px; font-size: 14px; vertical-align: middle;">|</span>
+                                <a href="mailto:infrasupportoperations@woolworths.com.au" style="color: #60a5fa; text-decoration: none; font-weight: 600; font-size: 13px; vertical-align: middle;">✉️ infrasupportoperations@woolworths.com.au</a>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+    <br>
+    <p style="font-family: 'Segoe UI', Roboto, sans-serif; font-size: 1px; color: transparent;">&nbsp;</p>
+    <p style="font-family: 'Segoe UI', Roboto, sans-serif; font-size: 13px; color: #000000;">&nbsp;</p>
+</div>`;
+
+            document.getElementById('email-preview-container').innerHTML = html;
+        }
+
+        function copyToClipboard() {
+            const incRef = document.getElementById('incRef').value.trim();
+            const shortDesc = document.getElementById('shortDesc').value.trim();
+            const bizImpact = document.getElementById('bizImpact').value.trim();
+
+            if (!incRef && !shortDesc && !bizImpact) {
+                 showToast("Please enter the values to copy the template", "error");
+                 return;
+            }
+            
+            if (currentView === 'sample') {
+                showToast("Sample preview cannot be copied. Please switch to 'Edit Draft'.", "error");
+                return;
+            }
+
+            const node = document.getElementById('email-preview-container');
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            selection.removeAllRanges();
+            selection.addRange(range);
+
+            try {
+                const successful = document.execCommand('copy');
+                if(successful) {
+                    showToast('Template copied successfully', 'success');
+                } else {
+                    throw new Error('Copy command failed');
+                }
+            } catch (err) {
+                console.error('Failed to copy', err);
+                alert('Manual Copy: Please select the email text on the right and copy it (Ctrl+C).');
+            }
+            selection.removeAllRanges();
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const msgElement = document.getElementById('toast-msg');
+            const iconElement = document.getElementById('toast-icon');
+            const titleElement = document.getElementById('toast-title');
+            
+            // Configure colors based on type
+            if (type === 'error') {
+                toast.classList.remove('bg-blue-600', 'border-blue-400');
+                toast.classList.add('bg-red-600', 'border-red-400');
+                if (iconElement) iconElement.className = 'fas fa-exclamation-triangle text-xs';
+                if (titleElement) titleElement.innerText = 'Action Blocked';
+                if (msgElement) msgElement.innerText = message;
+            } else {
+                toast.classList.remove('bg-red-600', 'border-red-400');
+                toast.classList.add('bg-blue-600', 'border-blue-400');
+                if (iconElement) iconElement.className = 'fas fa-check text-xs';
+                if (titleElement) titleElement.innerText = 'Copied to Clipboard!';
+                if (msgElement) msgElement.innerText = message;
+            }
+            
+            toast.classList.remove('hidden');
+            toast.classList.remove('opacity-0');
+            toast.classList.remove('pointer-events-none');
+            toast.classList.remove('translate-y-32');
+            
+            setTimeout(() => { 
+                toast.classList.add('translate-y-32');
+                toast.classList.add('opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('hidden');
+                    toast.classList.add('pointer-events-none');
+                }, 300);
+            }, 3000);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            handleStatusChange();
+            handleBridgeStatus();
+            switchTab('live'); 
+        });
+    </script>
+</body>
+</html>
